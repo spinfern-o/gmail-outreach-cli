@@ -49,7 +49,7 @@ Run `outreach --help` or `outreach <command> --help` for every option.
 | Setup | `init`, `doctor`, `config [key] [value]`, `gmail connect/status/disconnect`, `profile import/show/edit` |
 | Companies | `discover`, `research`, `companies` (filters: `--size --stable --industry --stack --hiring --location --has-contact --fresh --min-score`, `-i` to browse), `company`, `shortlist [add/remove]`, `hide`, `exclude`, `note`, `rate`, `rank`, `contact set/verify` |
 | News | `news [--shortlist]`, `news refresh`, `memory search "…"`, `monitor start/status/stop/run` |
-| Email | `generate`, `review`, `edit`, `approve <id>` / `approve --batch N`, `send --approved [--limit N] [--at "YYYY-MM-DD HH:MM"]`, `drafts`, `followups` |
+| Email | `generate`, `review`, `edit`, `approve <id>` / `approve --batch N`, `send --approved [--limit N] [--at "YYYY-MM-DD HH:MM"]`, `drafts`, `followups`, `gmail draft <ids>` / `gmail draft --valid` (all with a verified email) / `gmail draft --invalid` (all without), `gmail check` |
 | Tracking | `inbox`, `replies`, `pipeline`, `stats`, `export file.csv|json`, `pause`, `resume`, `close`, `suppress` |
 
 Ids are company ids. `approve 42` approves company 42's current open draft for its recipient.

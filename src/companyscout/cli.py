@@ -82,9 +82,12 @@ def fmt(dt) -> str:
     return dt.strftime("%Y-%m-%d %H:%M") if dt else "—"
 
 
+OPEN_DRAFT = ("drafted", "reviewed", "approved", "scheduled")
+
+
 def current_draft(cid: int):
     """The draft awaiting action for a company: a pending follow-up first, otherwise the latest initial draft."""
-    q = S().query(db.Draft).filter(db.Draft.company_id == cid, db.Draft.status.in_(("drafted", "reviewed", "approved", "scheduled")))
+    q = S().query(db.Draft).filter(db.Draft.company_id == cid, db.Draft.status.in_(OPEN_DRAFT))
     return q.order_by((db.Draft.kind == "followup").desc(), db.Draft.id.desc()).first()
 
 
@@ -197,10 +200,24 @@ def _finish(d):
     S().commit()
 
 
+def _verified_email(d) -> Optional[str]:
+    k = d.contact
+    return k.email if k and k.email and k.email_status in outreach.VERIFIED else None
+
+
 @gmail_app.command("draft")
-def gmail_draft(ids: list[int] = typer.Argument(..., help="Company ids.")):
+def gmail_draft(ids: Optional[list[int]] = typer.Argument(None, help="Company ids."),
+                valid: bool = typer.Option(False, "--valid", help="Every open draft whose contact has a verified email."),
+                invalid: bool = typer.Option(False, "--invalid", help="Every open draft without a verified email (To: is the company name).")):
     """Put a company's current draft in Gmail Drafts for you to address and send by hand. Never sends.
     To: is the verified address if there is one, otherwise the company name as a placeholder to replace."""
+    if bool(ids) == (valid or invalid):
+        fail("Give company ids, or --valid / --invalid to draft every open draft of that kind.")
+    if not ids:
+        open_ids = sorted({cid for (cid,) in S().query(db.Draft.company_id).filter(db.Draft.status.in_(OPEN_DRAFT))})
+        ids = [cid for cid in open_ids if (valid and invalid) or bool(_verified_email(current_draft(cid))) == valid]
+        if not ids:
+            return console.print("No open drafts match. See `outreach drafts`.")
     client = gmail.get_client(cfg)
     for cid in ids:
         c = company_or_fail(cid)
@@ -214,8 +231,7 @@ def gmail_draft(ids: list[int] = typer.Argument(..., help="Company ids.")):
             _finish(d)
             console.print(f"  [yellow]skip[/yellow] {escape(c.name)}: draft #{d.id} is already in Gmail Drafts (marked finished)")
             continue
-        k = d.contact
-        to = k.email if k and k.email and k.email_status in outreach.VERIFIED else c.name
+        to = _verified_email(d) or c.name
         args = (cfg["from_name"], client.address, to, d.subject, d.body, make_msgid(domain=client.address.split("@")[-1]))
         try:
             client.create_draft(gmail.build_message(*args, attachment=cfg["attachment"]))

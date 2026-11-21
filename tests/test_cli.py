@@ -114,3 +114,21 @@ def test_gmail_draft_puts_company_name_in_to_when_no_verified_address(home):
     assert s.get(db.Company, 1).contacts[0].email_status == "user_verified"
     gmail.MockGmail().add_reply(sent["threadId"], "cto@ledgerline.example", "Happy to talk, send me times.")
     assert "1 new reply" in runner.invoke(app, ["gmail", "check"]).output
+
+
+def test_gmail_draft_valid_and_invalid_split_open_drafts_by_verified_email(home):
+    runner = CliRunner()
+    resume = home / "resume.txt"
+    resume.write_text(RESUME)
+    for args in (["init"], ["profile", "import", str(resume)], ["discover", "--limit", "3"], ["research", "--all"],
+                 ["contact", "verify", "1", "--email", "dana@ledgerline.example", "--yes"], ["generate", "1", "2"]):
+        assert runner.invoke(app, args).exit_code == 0, args
+    assert runner.invoke(app, ["gmail", "draft"]).exit_code == 1            # needs ids or a flag
+    assert runner.invoke(app, ["gmail", "draft", "1", "--valid"]).exit_code == 1
+
+    out = runner.invoke(app, ["gmail", "draft", "--invalid"]).output
+    assert [d["to"] for d in gmail.MockGmail().box("draft")] == [db.connect().get(db.Company, 2).name], out
+    assert runner.invoke(app, ["gmail", "draft", "--valid"]).exit_code == 0
+    assert [d["to"] for d in gmail.MockGmail().box("draft")][1:] == ["dana@ledgerline.example"]
+    assert "No open drafts match" in runner.invoke(app, ["gmail", "draft", "--valid"]).output
+    assert gmail.MockGmail().box("sent") == []
