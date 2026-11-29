@@ -24,15 +24,15 @@ If a fact you want to use isn't in what you were given, leave it out or ask. A m
 
 Structure, one short paragraph each:
 
-1. **Opening**: the specific observation about their product or work. No greeting filler, no praise.
+1. **Opening**: the specific observation about their product or work. No greeting filler, no praise. It must fail the name-swap test: with another company's name in it, the sentence should no longer be true.
 2. **Proof**: the one project, described by what it does and a concrete detail (a number, a method, how it was verified). Not a resume list.
 3. **Relevance**: one sentence on what you could help with on *their* product (testing, tooling, evaluation, a feature area).
 4. **Ask**: one question. "Is a Summer 2027 intern something your team would consider?" beats "Would you be open to a quick chat to discuss opportunities?"
-5. **Sign-off**: "Larry Wang" (CompanyScout convention). At most one link. His resume PDF is attached automatically at send time, so the body doesn't need to point to it.
+5. **Sign-off**: "Ziheng Wang" (CompanyScout convention; never "Larry" in the email). At most one link. His resume PDF is attached automatically at send time, so the body doesn't need to point to it.
 
 Constraints, with the reason for each:
 - **90–140 words** in CompanyScout (its QC enforces this). Research points lower, at 50–100 for sales email, but an intern ask needs one line of proof. Stay near the low end.
-- **Subject under 60 characters**. Mobile cuts subjects off at about 40–50 characters. In CompanyScout the first option is direct about the ask, naming the internship and the company ("Summer 2027 engineering internship at Ledgerline"), so the reader knows the ask at a glance; Larry picks a different one in `outreach review` if he wants. The other options are specific to them, ideally 3–6 words ("Question on Insights' AI numbers"). Avoid vague subjects with no company name, like "Internship application" or "Opportunity", which read as spam.
+- **Subject under 60 characters**. Mobile cuts subjects off at about 40–50 characters. In CompanyScout the first option is direct about the ask, naming the internship and the company ("Summer 2027 engineering internship at Ledgerline"), so the reader knows the ask at a glance; the candidate picks a different one in `outreach review` if he wants. The other options are specific to them, ideally 3–6 words ("Question on Insights' AI numbers"). Avoid vague subjects with no company name, like "Internship application" or "Opportunity", which read as spam.
 - **One ask, one question mark** (two at most). Several asks get none answered.
 - **Plain text**: no bullets or bold, and paragraphs of 1–3 lines.
 - **Shared inbox**: make it forwardable. The first two lines say who you are and what you want. Keep the named person in the greeting if you have one; otherwise "Hi [Company] team". End with "Who would be the right person to ask about a Summer 2027 internship?"
@@ -47,7 +47,7 @@ Go through the draft against these, strongest tells first. One stray word is noi
 3. **Inflated or vague**: generic praise ("impressive work", "innovative"), significance words (pivotal, crucial, transformative), AI vocabulary (delve, robust, showcase, foster, enhance, seamless, landscape, testament, multifaceted), "serves as" instead of "is", trailing "-ing" clauses ("…, ensuring accuracy").
 4. **Rhythm by rule**: every sentence 12–20 words, triads ("fast, reliable, and scalable"), paragraphs of the same shape, several sentences starting the same way, em dashes everywhere.
 
-Fix them by making the sentence more specific, not by adding style. Use a concrete noun or number instead of an adjective, and a plain verb (use, built, checked) instead of a fancy one. Mix a 5-word sentence in with longer ones. Cut hedges and intensifiers. Keep one detail only Larry would know (how he tested it, what broke). Read it aloud; if you wouldn't say it to an engineer in person, rewrite it.
+Fix them by making the sentence more specific, not by adding style. Use a concrete noun or number instead of an adjective, and a plain verb (use, built, checked) instead of a fancy one. Mix a 5-word sentence in with longer ones. Cut hedges and intensifiers. Keep one detail only the candidate would know (how he tested it, what broke). Read it aloud; if you wouldn't say it to an engineer in person, rewrite it.
 
 Don't:
 - add fake typos or slang

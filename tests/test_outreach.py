@@ -8,7 +8,7 @@ GOOD = ("Hi Dana, I read that Ledgerline added invoice reading for accounting fi
         "checks every number the model returns against its own arithmetic before a business owner confirms it. "
         "That validation work is close to what your document pipeline has to get right, and I would like to help "
         "test and harden it. I study computer science at the University of Michigan. Would you be open to a short "
-        "conversation about a Summer 2027 engineering internship at Ledgerline? Thank you for reading, Larry Wang")
+        "conversation about a Summer 2027 engineering internship at Ledgerline? Thank you for reading, Ziheng Wang")
 
 
 def profile():
@@ -110,6 +110,7 @@ def test_qc_accepts_the_names_a_person_would_actually_write():
     assert {"Kit", "ConvertKit"} <= name_variants("Kit (ConvertKit)")
     assert "Plus One" in name_variants("Plus One Robotics")
     assert "Aequitas" in name_variants("Aequitas Solutions")
+    assert "Evans Transportation" in name_variants("Evans Transportation Services")
     assert name_variants("8th Light") == {"8th Light"}
     import re
     assert not any(re.search(rf"\b{re.escape(n)}\b", "a toolkit for teams", re.I) for n in name_variants("Kit (ConvertKit)"))
@@ -167,3 +168,8 @@ def test_the_direct_internship_subject_is_the_default(session, cfg):
                "qc": dict(verdict="pass", scores={}, issues=[])}
     d = outreach.generate(session, llm.MockProvider(lambda task, prompt: replies[task]), cfg, c, profile())
     assert d.subject == direct and d.subjects == [direct, "Invoice totals at Ledgerline", "Checking AI-read numbers"]
+
+
+def test_qc_requires_the_ziheng_wang_sign_off(session, cfg):
+    _, d = setup(session, body=GOOD.replace("Ziheng Wang", "Larry Wang"))
+    assert "Ziheng Wang" in issues(session, cfg, d)

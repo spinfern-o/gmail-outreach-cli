@@ -234,6 +234,8 @@ def gmail_draft(ids: Optional[list[int]] = typer.Argument(None, help="Company id
             ids.append(c.id)
         if not ids:
             return console.print("No open drafts or undrafted researched companies match. See `outreach drafts`.")
+        if new:  # Google drops a connection left idle while drafts were written (SSLEOFError on the next upload)
+            client = gmail.get_client(cfg)
     for cid in ids:
         c = company_or_fail(cid)
         d = current_draft(cid)

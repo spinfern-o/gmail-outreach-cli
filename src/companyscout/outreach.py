@@ -13,7 +13,7 @@ from .schemas import EmailDraft, QCReview
 VERIFIED = ("verified_public", "user_verified")
 ORDER = ["discovered", "researched", "shortlisted", "drafted", "reviewed", "approved"]
 SUFFIXES = {"robotics", "software", "technologies", "technology", "systems", "labs", "interfaces", "innovation",
-            "data", "ai", "solutions", "group", "inc", "inc.", "corp", "corporation", "co", "co."}
+            "data", "ai", "solutions", "group", "inc", "inc.", "corp", "corporation", "co", "co.", "services"}
 
 
 def name_variants(name: str) -> set[str]:
@@ -33,14 +33,22 @@ def name_variants(name: str) -> set[str]:
 STRATEGY = """Cold-email strategy for technical internship outreach to small and midsize companies:
 - Write to one engineer, not a hiring portal. Open with a specific, checkable observation about their product,
   engineering work or a recent announcement. No compliments, no flattery, no corporate language.
+- Pass the name-swap test: if the email still works with another company's name in it, rewrite it. Use at least two
+  specific facts from COMPANY RESEARCH (a named product or feature, a customer type, a release, the stack, a posted
+  intern role or program) and say what in them connects to the candidate's work. Never say what a product does
+  beyond what the research says; a product name alone is not a description.
 - Make exactly one technical connection: the single project from the candidate's background that is closest to
-  what this company builds, described by what was built and how it was verified. Do not list the resume.
-- Say concretely what the candidate could help with on their product (testing, tooling, evaluation, a feature area).
+  what this company builds, described by what was built and how it was verified. Choose it by the company's
+  product, not by which project sounds most impressive, and say plainly why it is close. Do not list the resume.
+- Say concretely what the candidate could help with on their product (testing, tooling, evaluation, a feature area),
+  tied to something named in the research. Only offer work the candidate's facts show he has done.
+- If the research shows an internship program or intern postings, name it. If it found none, ask whether they take
+  Summer 2027 interns rather than asking about a program that may not exist.
 - Mention the 8VC Fellowship finalist credential only if the recipient is a founder/executive or the company is
   venture-backed; leave it out for established or bootstrapped firms where it means little.
 - End with one low-pressure question about Summer 2027 engineering internships. One ask only.
 - {lo}-{hi} words, plain text, no bullet lists, no links except at most one to the project, first-name greeting,
-  sign off as "Larry Wang".
+  sign off as "Ziheng Wang". The candidate's name is Ziheng Wang everywhere in the email; never "Larry".
 - Subject lines: exactly 3 options, each under 60 characters, never clickbait. Option 1 is direct about the ask: it
   says "Summer 2027", "internship" and the company name (e.g. "Summer 2027 engineering internship at Ledgerline").
   Options 2 and 3 are specific to the company or the shared technical area (ideally 3-6 words). Never a vague subject
@@ -168,6 +176,8 @@ def qc(session, provider, cfg, draft, profile) -> dict:
         issues.append("no clear question about Summer 2027 opportunities")
     if not any(re.search(rf"\b{re.escape(n)}\b", body, re.I) for n in name_variants(company.name)):
         issues.append("never names the company")
+    if re.search(r"\bLarry\b", body) or "Ziheng Wang" not in body:
+        issues.append('sign off as "Ziheng Wang" (never "Larry")')
     style_issues, style_warnings = style.check(draft.subject or "", body)
     issues += style_issues
     warnings += style_warnings

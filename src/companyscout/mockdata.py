@@ -15,7 +15,7 @@ BODY = ("Hi Dana, I read that {name} is building software where extracted data h
         "with the Claude API and checks each number the model returns against its own arithmetic before the owner confirms "
         "it. I would like to help test and harden that kind of pipeline on your team. I study computer science at the "
         "University of Michigan. Would you be open to a short conversation about a Summer 2027 engineering internship at "
-        "{name}? Thank you for reading, Larry Wang")
+        "{name}? Thank you for reading, Ziheng Wang")
 
 
 def default_handler(task, prompt):

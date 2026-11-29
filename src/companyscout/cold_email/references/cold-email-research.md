@@ -42,7 +42,7 @@ Researched 2026-11-17 from search summaries; the pages themselves were not opene
 
 **A. Founder, small team**
 > Subject: Summer intern for [Product]?
-> Hi [Name], [specific thing about product/feature and what you noticed]. I'm a [year] CS student at [School] and built [project] ([link]), which [concrete result]. That's close to [their problem]. Is a Summer 2027 intern something you'd consider? Larry Wang
+> Hi [Name], [specific thing about product/feature and what you noticed]. I'm a [year] CS student at [School] and built [project] ([link]), which [concrete result]. That's close to [their problem]. Is a Summer 2027 intern something you'd consider? Ziheng Wang
 
 **B. CTO / eng manager (technical angle)**
 > Subject: Question on [tech/repo/post]
@@ -50,7 +50,7 @@ Researched 2026-11-17 from search summaries; the pages themselves were not opene
 
 **C. Shared inbox**
 > Subject: Summer 2027 intern: CS ([stack])
-> Hi [Company] team, I'm Larry Wang, a CS student at Michigan looking for a Summer 2027 engineering internship. [One specific line about their product.] I built [project] ([link]) in [stack]. Who would be the right person to ask?
+> Hi [Company] team, I'm Ziheng Wang, a CS student at Michigan looking for a Summer 2027 engineering internship. [One specific line about their product.] I built [project] ([link]) in [stack]. Who would be the right person to ask?
 
 **D. Contribution-led (you've touched their product/open source)**
 > Subject: [PR/issue] on [repo]
@@ -75,7 +75,7 @@ Hurt:
 
 - flattery with no specifics
 - filler openers
-- an attachment in the first email **[opinion]**. Larry has chosen to attach his resume anyway (CompanyScout `attachment` setting), so don't mention it in the body unless he asks
+- an attachment in the first email **[opinion]**. The candidate has chosen to attach his resume anyway (CompanyScout `attachment` setting), so don't mention it in the body unless he asks
 - several asks
 - more than ~125 words
 - overclaiming ("expert in AI")
@@ -88,4 +88,4 @@ Hurt:
 
 1–2 follow-ups, 3–7 days apart, in the same thread, 2–3 lines each. Add something new: an update, a link, a fix. Give an easy out.
 
-> Hi Priya, following up in case this got buried. This week I added offline conflict tests to syncnotes (link). If now isn't a good time, is there someone else I should ask? Larry
+> Hi Priya, following up in case this got buried. This week I added offline conflict tests to syncnotes (link). If now isn't a good time, is there someone else I should ask? Ziheng
