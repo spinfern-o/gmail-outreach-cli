@@ -207,18 +207,33 @@ def _verified_email(d) -> Optional[str]:
 
 @gmail_app.command("draft")
 def gmail_draft(ids: Optional[list[int]] = typer.Argument(None, help="Company ids."),
-                valid: bool = typer.Option(False, "--valid", help="Every open draft whose contact has a verified email."),
-                invalid: bool = typer.Option(False, "--invalid", help="Every open draft without a verified email (To: is the company name).")):
+                valid: bool = typer.Option(False, "--valid", help="Companies whose contact has a verified email."),
+                invalid: bool = typer.Option(False, "--invalid", help="Companies without a verified email (To: is the company name)."),
+                limit: int = typer.Option(10, help="With --valid/--invalid: most new drafts to write this run (best score first). 0 = only existing drafts.")):
     """Put a company's current draft in Gmail Drafts for you to address and send by hand. Never sends.
-    To: is the verified address if there is one, otherwise the company name as a placeholder to replace."""
+    To: is the verified address if there is one, otherwise the company name as a placeholder to replace.
+    --valid / --invalid take every open draft of that kind, then write new drafts (with the cold-email skill) for up to
+    --limit researched companies that have none yet."""
     if bool(ids) == (valid or invalid):
         fail("Give company ids, or --valid / --invalid to draft every open draft of that kind.")
+    client = gmail.get_client(cfg)  # before any drafting: no point paying for drafts that can't reach Gmail
     if not ids:
+        want = None if valid and invalid else valid
         open_ids = sorted({cid for (cid,) in S().query(db.Draft.company_id).filter(db.Draft.status.in_(OPEN_DRAFT))})
-        ids = [cid for cid in open_ids if (valid and invalid) or bool(_verified_email(current_draft(cid))) == valid]
+        ids = [cid for cid in open_ids if want is None or bool(_verified_email(current_draft(cid))) == want]
+        new = outreach.undrafted(S(), scoring.filter_companies(S()), want)[:max(limit, 0)]
+        if new:
+            p, provider = need_profile(), llm.get_provider(cfg)
+        for c in new:
+            try:
+                with console.status(f"Writing a draft for {c.name}…"):
+                    outreach.generate(S(), provider, cfg, c, p)
+            except (outreach.ApprovalError, llm.ProviderError) as e:
+                console.print(f"  [yellow]skip[/yellow] {escape(c.name)} (id {c.id}): {escape(str(e))}")
+                continue
+            ids.append(c.id)
         if not ids:
-            return console.print("No open drafts match. See `outreach drafts`.")
-    client = gmail.get_client(cfg)
+            return console.print("No open drafts or undrafted researched companies match. See `outreach drafts`.")
     for cid in ids:
         c = company_or_fail(cid)
         d = current_draft(cid)
@@ -230,6 +245,10 @@ def gmail_draft(ids: Optional[list[int]] = typer.Argument(None, help="Company id
         if db.kv_get(S(), f"gmail_manual_draft:{d.id}"):
             _finish(d)
             console.print(f"  [yellow]skip[/yellow] {escape(c.name)}: draft #{d.id} is already in Gmail Drafts (marked finished)")
+            continue
+        reason = d.kind == "initial" and sender.already_contacted(S(), client, d, _verified_email(d))
+        if reason:
+            console.print(f"  [yellow]skip[/yellow] {escape(c.name)} (id {cid}): {reason}")
             continue
         to = _verified_email(d) or c.name
         args = (cfg["from_name"], client.address, to, d.subject, d.body, make_msgid(domain=client.address.split("@")[-1]))

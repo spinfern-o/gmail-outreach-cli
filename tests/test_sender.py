@@ -257,3 +257,11 @@ def test_resume_is_attached_and_a_changed_file_blocks_the_send(session, cfg, tmp
     session.commit()
     resume.unlink()
     assert "not found" in run(session, client, c)[0][1]
+
+
+def test_approved_draft_is_blocked_while_another_first_email_waits_in_gmail_drafts(session, cfg):
+    c, d = approved(session)
+    session.add(db.Draft(company_id=c.id, contact_id=d.contact_id, subject="Earlier", body="x", status="finished"))
+    session.commit()
+    client = gmail.MockGmail()
+    assert "Gmail Drafts" in run(session, client, live(cfg))[0][1] and client.box("sent") == []

@@ -143,3 +143,27 @@ def test_generate_tells_the_writer_when_the_address_is_a_shared_inbox(session, c
         return dict(verdict="pass", scores={}, issues=[])
     outreach.generate(session, llm.MockProvider(handler), cfg, c, profile(), force=True)
     assert "shared inbox careers@ledgerline.example" in prompts[0]
+
+
+def test_generate_writes_with_the_cold_email_skill_in_the_prompt(session, cfg):
+    c, old = setup(session)
+    session.delete(old)
+    session.commit()
+    prompts = []
+    replies = {"draft": dict(subjects=["a", "b", "c"], body=GOOD, rationale="why", followup="Hi Dana, one more note."),
+               "qc": dict(verdict="pass", scores={}, issues=[])}
+    provider = llm.MockProvider(lambda task, prompt: (prompts.append(prompt) if task == "draft" else None) or replies[task])
+    outreach.generate(session, provider, cfg, c, profile())
+    assert "## De-AI pass" in prompts[0] and "## Tells, strongest first" in prompts[0] and "## Check" not in outreach.SKILL
+
+
+def test_the_direct_internship_subject_is_the_default(session, cfg):
+    c, old = setup(session)
+    session.delete(old)
+    session.commit()
+    direct = "Summer 2027 engineering internship at Ledgerline"
+    replies = {"draft": dict(subjects=["Invoice totals at Ledgerline", "Checking AI-read numbers", direct], body=GOOD,
+                             rationale="why", followup="Hi Dana, one more note."),
+               "qc": dict(verdict="pass", scores={}, issues=[])}
+    d = outreach.generate(session, llm.MockProvider(lambda task, prompt: replies[task]), cfg, c, profile())
+    assert d.subject == direct and d.subjects == [direct, "Invoice totals at Ledgerline", "Checking AI-read numbers"]

@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 from datetime import timedelta
+from importlib.resources import files
 from pathlib import Path
 from difflib import SequenceMatcher
 
@@ -40,8 +41,10 @@ STRATEGY = """Cold-email strategy for technical internship outreach to small and
 - End with one low-pressure question about Summer 2027 engineering internships. One ask only.
 - {lo}-{hi} words, plain text, no bullet lists, no links except at most one to the project, first-name greeting,
   sign off as "Larry Wang".
-- Subject lines: under 60 characters (ideally 3-6 words), specific to the company or the shared technical area,
-  never clickbait, never "Internship application" or "Opportunity".
+- Subject lines: exactly 3 options, each under 60 characters, never clickbait. Option 1 is direct about the ask: it
+  says "Summer 2027", "internship" and the company name (e.g. "Summer 2027 engineering internship at Ledgerline").
+  Options 2 and 3 are specific to the company or the shared technical area (ideally 3-6 words). Never a vague subject
+  with no company in it, like "Internship application" or "Opportunity".
 - Shared inbox (careers@, hello@, info@ ...): someone triages it, so make it forwardable. The first two sentences say
   who the candidate is and what he wants; keep the named person's first name in the greeting if known; the one ask
   is "who would be the right person to ask about a Summer 2027 engineering internship?"
@@ -55,6 +58,18 @@ STRATEGY = """Cold-email strategy for technical internship outreach to small and
   rather than repeating the first email, and makes it easy to say no.
 - Use only facts given below. Never state a number, technology, employer or result that is not in CANDIDATE FACTS,
   and never state anything about the company that is not in COMPANY RESEARCH."""
+
+
+def _skill_text() -> str:
+    """The cold-email skill's writing rules (SKILL.md "Write" and "De-AI pass") plus its AI-tells reference.
+    Raises if the files or headings are missing, so a draft is never written without them."""
+    d = files("companyscout") / "cold_email"
+    skill = (d / "SKILL.md").read_text(encoding="utf-8")
+    rules = skill[skill.index("## Write"):skill.index("## Check")].strip()
+    return rules + "\n\n" + (d / "references" / "ai-tells.md").read_text(encoding="utf-8").strip()
+
+
+SKILL = _skill_text()
 
 
 class ApprovalError(ValueError):
@@ -96,6 +111,21 @@ def _research(session, company):
     return f"{company.name} ({company.website or company.domain}), ~{company.employee_count} employees\n{json.dumps(r)}\nRecent verified news:\n{news or 'none'}"
 
 
+def undrafted(session, companies, verified=None) -> list:
+    """Researched companies that never had a first-email draft (a draft rejected in review stays rejected), keeping the
+    caller's order. verified=True/False: only those whose contact does / doesn't have a verified email; None: both."""
+    out = []
+    for c in companies:
+        if c.state not in ("researched", "shortlisted") or c.researched_at is None:
+            continue
+        if session.query(db.Draft).filter_by(company_id=c.id, kind="initial").first():
+            continue
+        k = c.contacts[0] if c.contacts else None  # the contact generate() writes to
+        if verified is None or bool(k and k.email and k.email_status in VERIFIED) == verified:
+            out.append(c)
+    return out
+
+
 def generate(session, provider, cfg, company, profile, force=False):
     """Draft one personalised email. An approved draft is never replaced unless the user explicitly forces it."""
     current = session.query(db.Draft).filter(db.Draft.company_id == company.id, db.Draft.kind == "initial",
@@ -105,6 +135,8 @@ def generate(session, provider, cfg, company, profile, force=False):
     contact = company.contacts[0] if company.contacts else None
     lo, hi = cfg["word_range"]
     prompt = (f"TASK: draft\nCompany: {company.name}\n{STRATEGY.format(lo=lo, hi=hi)}\n\n"
+              f"COLD-EMAIL SKILL (follow it when writing; where it conflicts with the strategy above, the strategy wins):\n"
+              f"{SKILL}\n\n"
               f"RECIPIENT: {contact.name + ', ' + (contact.title or '') if contact else 'unknown — address the engineering team'}"
               f"{' (sent to the shared inbox ' + contact.email + ')' if contact and style.shared_inbox(contact.email) else ''}\n\n"
               f"COMPANY RESEARCH:\n{_research(session, company)}\n\nCANDIDATE FACTS:\n{_facts(profile, cfg, company.primary_project)}\n\n"
@@ -113,8 +145,9 @@ def generate(session, provider, cfg, company, profile, force=False):
     out = llm.ask(provider, "draft", prompt, EmailDraft, session=session, cfg=cfg, cache=not force)
     for old in current:
         old.status = "superseded"
-    draft = db.Draft(company_id=company.id, contact_id=contact.id if contact else None, subjects=out.subjects,
-                     subject=out.subjects[0], body=out.body.strip(), rationale=out.rationale, followup_body=out.followup.strip())
+    subjects = sorted(out.subjects, key=lambda s: "internship" not in s.lower())  # stable: the direct internship subject first
+    draft = db.Draft(company_id=company.id, contact_id=contact.id if contact else None, subjects=subjects,
+                     subject=subjects[0], body=out.body.strip(), rationale=out.rationale, followup_body=out.followup.strip())
     session.add(draft)
     if company.state in ("approved", "scheduled"):
         db.transition(company, "drafted")

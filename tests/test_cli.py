@@ -126,9 +126,37 @@ def test_gmail_draft_valid_and_invalid_split_open_drafts_by_verified_email(home)
     assert runner.invoke(app, ["gmail", "draft"]).exit_code == 1            # needs ids or a flag
     assert runner.invoke(app, ["gmail", "draft", "1", "--valid"]).exit_code == 1
 
-    out = runner.invoke(app, ["gmail", "draft", "--invalid"]).output
+    out = runner.invoke(app, ["gmail", "draft", "--invalid", "--limit", "0"]).output
     assert [d["to"] for d in gmail.MockGmail().box("draft")] == [db.connect().get(db.Company, 2).name], out
-    assert runner.invoke(app, ["gmail", "draft", "--valid"]).exit_code == 0
+    assert runner.invoke(app, ["gmail", "draft", "--valid", "--limit", "0"]).exit_code == 0
     assert [d["to"] for d in gmail.MockGmail().box("draft")][1:] == ["dana@ledgerline.example"]
-    assert "No open drafts match" in runner.invoke(app, ["gmail", "draft", "--valid"]).output
+    assert "No open drafts or undrafted" in runner.invoke(app, ["gmail", "draft", "--valid", "--limit", "0"]).output
     assert gmail.MockGmail().box("sent") == []
+
+
+def test_gmail_draft_never_puts_a_second_first_email_in_drafts(home):
+    runner = CliRunner()
+    resume = home / "resume.txt"
+    resume.write_text(RESUME)
+    for args in (["init"], ["profile", "import", str(resume)], ["discover", "--limit", "3"], ["research", "--all"],
+                 ["generate", "1"], ["gmail", "draft", "1"], ["generate", "1"]):   # regenerate after it went to Gmail
+        assert runner.invoke(app, args).exit_code == 0, args
+    out = runner.invoke(app, ["gmail", "draft", "--invalid", "--limit", "0"]).output
+    assert "already in Gmail Drafts" in out and len(gmail.MockGmail().box("draft")) == 1, out
+
+
+def test_gmail_draft_valid_writes_drafts_for_undrafted_companies_then_puts_them_in_gmail(home):
+    runner = CliRunner()
+    resume = home / "resume.txt"
+    resume.write_text(RESUME)
+    for args in (["init"], ["profile", "import", str(resume)], ["discover", "--limit", "3"], ["research", "--all"],
+                 ["contact", "verify", "1", "--email", "dana@ledgerline.example", "--yes"]):
+        assert runner.invoke(app, args).exit_code == 0, args
+    out = runner.invoke(app, ["gmail", "draft", "--valid"]).output            # no `generate` first
+    assert [d["to"] for d in gmail.MockGmail().box("draft")] == ["dana@ledgerline.example"], out
+    out = runner.invoke(app, ["gmail", "draft", "--invalid", "--limit", "1"]).output
+    s = db.connect()
+    assert len(gmail.MockGmail().box("draft")) == 2 and s.query(db.Draft).filter_by(kind="initial").count() == 2, out
+    assert {d.status for d in s.query(db.Draft)} == {"finished"} and gmail.MockGmail().box("sent") == []
+    out = runner.invoke(app, ["gmail", "draft", "--valid"]).output            # nothing left; never redrafts company 1
+    assert "No open drafts or undrafted" in out and len(gmail.MockGmail().box("draft")) == 2

@@ -14,6 +14,8 @@ personalised internship cold emails and sends approved ones through Gmail. Owner
 - `news.py` — Agent E: ingest/dedupe, impact on scores and drafts, `due`, `tick`, memory `search`.
 - `monitor.py` — launchd plist + registration.
 - `outreach.py` — Agent C (`STRATEGY`), draft generation, Agent F (`qc`), `approve`, `edit`.
+- `cold_email/` — the cold-email skill's text (`.claude/skills/cold-email` symlinks here). `generate` puts its
+  Write + De-AI sections and `ai-tells.md` in every draft prompt; edit the skill here.
 - `gmail.py` — MIME building, OAuth (token in Keychain via `keyring`), `RealGmail`, `MockGmail`.
 - `sender.py` — the single send gate, reply sync, follow-ups.
 - `cli.py` — Typer commands only; no business logic.

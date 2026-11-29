@@ -32,6 +32,22 @@ def schedule(session, draft, when) -> None:
     session.commit()
 
 
+def already_contacted(session, client, draft, to=None):
+    """Why a first email for this draft's company must not go out again, or None. Covers tool sends, hand sends the
+    tracker has seen, and a first email still waiting in Gmail Drafts (the tracker can't see it until it is sent)."""
+    company = draft.company
+    seen = db.SentMessage.company_id == company.id
+    if to:
+        seen = seen | (db.SentMessage.to_email == to)
+    if session.query(db.SentMessage).filter(db.SentMessage.status == "sent", db.SentMessage.kind == "initial", seen).first() \
+            or (to and client.sent_to(to)):
+        return "this address or company was already contacted"
+    if session.query(db.Draft).filter(db.Draft.company_id == company.id, db.Draft.kind == "initial",
+                                      db.Draft.status == "finished", db.Draft.id != draft.id).first():
+        return "a first email for this company is already in Gmail Drafts"
+    return None
+
+
 def send_approved(session, client, cfg, limit, now=None, sleep=time.sleep, only_scheduled=False):
     """Send (or, in draft-only mode, create Gmail drafts for) approved drafts. Returns [(draft, outcome)]."""
     if db.kv_get(session, "paused", False):
@@ -81,10 +97,9 @@ def _send_one(session, client, cfg, draft, sleep) -> str:
         return "skipped: Gmail draft already created"
     resuming = row is not None and row.status in ("pending", "failed")
     if draft.kind == "initial" and not resuming:
-        earlier = session.query(db.SentMessage).filter(db.SentMessage.status == "sent", db.SentMessage.kind == "initial",
-                                                       (db.SentMessage.to_email == to) | (db.SentMessage.company_id == company.id)).first()
-        if earlier is not None or client.sent_to(to):
-            return "blocked: this address or company was already contacted"
+        reason = already_contacted(session, client, draft, to)
+        if reason:
+            return f"blocked: {reason}"
     thread_id = in_reply_to = None
     if draft.kind == "followup":
         first = session.query(db.SentMessage).filter_by(company_id=company.id, kind="initial", status="sent").first()
