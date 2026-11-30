@@ -1,7 +1,9 @@
 """Gmail connector: MIME construction, OAuth (token in the macOS Keychain), a real client and a local mock."""
 import base64
+import html
 import json
 import mimetypes
+import re
 import uuid
 from email.message import EmailMessage
 from pathlib import Path
@@ -28,6 +30,9 @@ def build_message(from_name, from_email, to_email, subject, body, message_id, in
     if in_reply_to:  # RFC 5322 threading; Gmail also needs the threadId and a matching subject
         m["In-Reply-To"], m["References"] = in_reply_to, in_reply_to
     m.set_content(body)
+    # An HTML part too: Gmail opens a plain-text-only draft in "Plain text mode", which hard-wraps lines at ~78 chars
+    m.add_alternative("".join(f"<p>{html.escape(p).replace(chr(10), '<br>')}</p>"
+                              for p in re.split(r"\n\s*\n", body.strip())), subtype="html")
     if attachment:
         path = Path(attachment).expanduser()
         maintype, _, subtype = (mimetypes.guess_type(path.name)[0] or "application/octet-stream").partition("/")
@@ -79,7 +84,8 @@ class MockGmail:
         return m and {"id": m["id"], "threadId": m["threadId"], "to": parseaddr(m["to"] or "")[1], "rfc_id": m["rfc_id"]}
 
     def has_draft(self, subject) -> bool:
-        return any((m["subject"] or "").strip().lower() == subject.strip().lower() for m in self.box("draft"))
+        return any((m["subject"] or "").strip().lower() == subject.strip().lower()
+                   for m in self.box("draft") + self.box("scheduled"))
 
     def delete_drafts(self):
         """Test helper: what the user does by clearing Gmail Drafts by hand."""
@@ -130,8 +136,8 @@ class RealGmail:
         return self._find_subject("sent", subject)
 
     def has_draft(self, subject) -> bool:
-        """Is a draft this tool created still in Gmail Drafts?"""
-        return self._find_subject("drafts", subject) is not None
+        """Is a draft this tool created still waiting in Gmail, in Drafts or scheduled to send?"""
+        return any(self._find_subject(folder, subject) is not None for folder in ("drafts", "scheduled"))
 
     def _find_subject(self, folder, subject):
         q = f'in:{folder} subject:"' + subject.replace('"', " ") + '"'

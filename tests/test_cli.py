@@ -206,3 +206,14 @@ def test_an_open_draft_written_under_old_rules_is_rewritten_before_upload(home):
     assert runner.invoke(app, ["gmail", "draft", "--valid"]).exit_code == 0
     s = db.connect()
     assert s.get(db.Draft, old_id).status == "superseded" and len(gmail.MockGmail().box("draft")) == 1
+
+
+def test_a_scheduled_send_in_gmail_is_never_treated_as_deleted(home):
+    runner = _setup_one_valid(home)
+    client = gmail.MockGmail()
+    for m in client.messages:          # the user scheduled the draft in Gmail: it leaves Drafts for Scheduled
+        if m["label"] == "draft":
+            m["label"] = "scheduled"
+    client.path.write_text(json.dumps(client.messages))
+    out = runner.invoke(app, ["gmail", "draft", "--valid"]).output
+    assert "will rewrite" not in out and gmail.MockGmail().box("draft") == [], out
