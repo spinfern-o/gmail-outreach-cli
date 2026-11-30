@@ -209,32 +209,40 @@ def _verified_email(d) -> Optional[str]:
 def gmail_draft(ids: Optional[list[int]] = typer.Argument(None, help="Company ids."),
                 valid: bool = typer.Option(False, "--valid", help="Companies whose contact has a verified email."),
                 invalid: bool = typer.Option(False, "--invalid", help="Companies without a verified email (To: is the company name)."),
-                limit: int = typer.Option(10, help="With --valid/--invalid: most new drafts to write this run (best score first). 0 = only existing drafts.")):
+                limit: int = typer.Option(10, help="With --valid/--invalid: most drafts to write or rewrite this run (best score first). 0 = upload only.")):
     """Put a company's current draft in Gmail Drafts for you to address and send by hand. Never sends.
     To: is the verified address if there is one, otherwise the company name as a placeholder to replace.
-    --valid / --invalid take every open draft of that kind, then write new drafts (with the cold-email skill) for up to
-    --limit researched companies that have none yet."""
+    --valid / --invalid (first emails only; follow-ups and replies are left alone): drafts you deleted from Gmail
+    unsent are reopened, drafts written under older writing rules are rewritten, and researched companies with no
+    draft get one, up to --limit writes. Current drafts are uploaded as they are."""
     if bool(ids) == (valid or invalid):
         fail("Give company ids, or --valid / --invalid to draft every open draft of that kind.")
     client = gmail.get_client(cfg)  # before any drafting: no point paying for drafts that can't reach Gmail
     if not ids:
         want = None if valid and invalid else valid
-        open_ids = sorted({cid for (cid,) in S().query(db.Draft.company_id).filter(db.Draft.status.in_(OPEN_DRAFT))})
-        ids = [cid for cid in open_ids if want is None or bool(_verified_email(current_draft(cid))) == want]
-        new = outreach.undrafted(S(), scoring.filter_companies(S()), want)[:max(limit, 0)]
-        if new:
+        reopened = sender.reopen_deleted_drafts(S(), client, want)
+        if reopened:
+            console.print(f"  Deleted from Gmail unsent, will rewrite: {escape(', '.join(c.name for c in reopened))}")
+        opened = [d for d in S().query(db.Draft).filter(db.Draft.kind == "initial", db.Draft.status.in_(OPEN_DRAFT))
+                  if want is None or bool(_verified_email(d)) == want]
+        ids = sorted({d.company_id for d in opened if not outreach.outdated(S(), d)})
+        todo = [d.company for d in opened if outreach.outdated(S(), d)] + outreach.undrafted(S(), scoring.filter_companies(S()), want)
+        write = todo[:max(limit, 0)]
+        if write:
             p, provider = need_profile(), llm.get_provider(cfg)
-        for c in new:
+        for c in write:
             try:
                 with console.status(f"Writing a draft for {c.name}…"):
-                    outreach.generate(S(), provider, cfg, c, p)
-            except (outreach.ApprovalError, llm.ProviderError) as e:
+                    outreach.generate(S(), provider, cfg, c, p, force=True)  # force: replaces an outdated draft
+            except llm.ProviderError as e:
                 console.print(f"  [yellow]skip[/yellow] {escape(c.name)} (id {c.id}): {escape(str(e))}")
                 continue
             ids.append(c.id)
+        if len(todo) > len(write):
+            console.print(f"  {len(todo) - len(write)} more to write; run this again (or raise --limit).")
         if not ids:
             return console.print("No open drafts or undrafted researched companies match. See `outreach drafts`.")
-        if new:  # Google drops a connection left idle while drafts were written (SSLEOFError on the next upload)
+        if write:  # Google drops a connection left idle while drafts were written (SSLEOFError on the next upload)
             client = gmail.get_client(cfg)
     for cid in ids:
         c = company_or_fail(cid)

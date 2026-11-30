@@ -71,9 +71,20 @@ class MockGmail:
     def sent_to(self, email) -> bool:
         return any((m["to"] or "").lower() == email.lower() for m in self.box("sent"))
 
+    def sent_to_domain(self, domain) -> bool:
+        return any(parseaddr(m["to"] or "")[1].lower().endswith("@" + domain.lower()) for m in self.box("sent"))
+
     def find_sent_subject(self, subject):
         m = next((m for m in self.box("sent") if (m["subject"] or "").strip().lower() == subject.strip().lower()), None)
         return m and {"id": m["id"], "threadId": m["threadId"], "to": parseaddr(m["to"] or "")[1], "rfc_id": m["rfc_id"]}
+
+    def has_draft(self, subject) -> bool:
+        return any((m["subject"] or "").strip().lower() == subject.strip().lower() for m in self.box("draft"))
+
+    def delete_drafts(self):
+        """Test helper: what the user does by clearing Gmail Drafts by hand."""
+        self.messages = [m for m in self.messages if m["label"] != "draft"]
+        self.path.write_text(json.dumps(self.messages, indent=1))
 
     def thread(self, thread_id):
         return [m for m in self.messages if m["threadId"] == thread_id and m["label"] != "draft"]
@@ -108,12 +119,22 @@ class RealGmail:
     def find_sent(self, rfc_id):
         return self._first(f"rfc822msgid:{rfc_id.strip('<>')}")
 
-    def sent_to(self, email) -> bool:  # the one narrowly scoped mailbox search: prevents duplicate outreach
+    def sent_to(self, email) -> bool:  # narrowly scoped mailbox searches: they prevent duplicate outreach
         return self._first(f"in:sent to:{email}") is not None
+
+    def sent_to_domain(self, domain) -> bool:
+        return self._first(f"in:sent to:{domain}") is not None
 
     def find_sent_subject(self, subject):
         """Narrow Sent-folder search for an email the user sent by hand from a draft this tool created."""
-        q = 'in:sent subject:"' + subject.replace('"', " ") + '"'
+        return self._find_subject("sent", subject)
+
+    def has_draft(self, subject) -> bool:
+        """Is a draft this tool created still in Gmail Drafts?"""
+        return self._find_subject("drafts", subject) is not None
+
+    def _find_subject(self, folder, subject):
+        q = f'in:{folder} subject:"' + subject.replace('"', " ") + '"'
         for hit in self.users.messages().list(userId="me", q=q, maxResults=5).execute().get("messages", []):
             m = self.users.messages().get(userId="me", id=hit["id"], format="metadata",
                                           metadataHeaders=["To", "Subject", "Message-ID"]).execute()

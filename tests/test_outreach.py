@@ -173,3 +173,21 @@ def test_the_direct_internship_subject_is_the_default(session, cfg):
 def test_qc_requires_the_ziheng_wang_sign_off(session, cfg):
     _, d = setup(session, body=GOOD.replace("Ziheng Wang", "Larry Wang"))
     assert "Ziheng Wang" in issues(session, cfg, d)
+
+
+def test_qc_keeps_the_internship_to_a_friendly_closing_question(session, cfg):
+    early = GOOD.replace("Hi Dana, I read", "Hi Dana, I'm looking for a summer internship. I read")
+    _, d = setup(session, body=early)
+    found = issues(session, cfg, d)
+    assert "looking for a summer" in found and "before the closing question" in found
+    d.body = GOOD.replace("invoice reading", "internal invoice reading")  # "internal" is not "intern"
+    assert "before the closing question" not in issues(session, cfg, d)
+
+
+def test_drafts_remember_which_writing_rules_wrote_them(session, cfg):
+    c, old = setup(session)
+    assert outreach.outdated(session, old)                      # written before rules were recorded
+    replies = {"draft": dict(subjects=["a", "b", "c"], body=GOOD, rationale="why", followup="Hi Dana, one more note."),
+               "qc": dict(verdict="pass", scores={}, issues=[])}
+    new = outreach.generate(session, llm.MockProvider(lambda task, prompt: replies[task]), cfg, c, profile())
+    assert not outreach.outdated(session, new)

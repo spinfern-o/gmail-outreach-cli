@@ -160,3 +160,49 @@ def test_gmail_draft_valid_writes_drafts_for_undrafted_companies_then_puts_them_
     assert {d.status for d in s.query(db.Draft)} == {"finished"} and gmail.MockGmail().box("sent") == []
     out = runner.invoke(app, ["gmail", "draft", "--valid"]).output            # nothing left; never redrafts company 1
     assert "No open drafts or undrafted" in out and len(gmail.MockGmail().box("draft")) == 2
+
+
+def _setup_one_valid(home):
+    runner = CliRunner()
+    resume = home / "resume.txt"
+    resume.write_text(RESUME)
+    for args in (["init"], ["profile", "import", str(resume)], ["discover", "--limit", "3"], ["research", "--all"],
+                 ["contact", "verify", "1", "--email", "dana@ledgerline.example", "--yes"]):
+        assert runner.invoke(app, args).exit_code == 0, args
+    assert runner.invoke(app, ["gmail", "draft", "--valid"]).exit_code == 0
+    assert len(gmail.MockGmail().box("draft")) == 1
+    return runner
+
+
+def test_a_draft_deleted_from_gmail_unsent_is_rewritten_by_the_next_valid_run(home):
+    runner = _setup_one_valid(home)
+    gmail.MockGmail().delete_drafts()
+    out = runner.invoke(app, ["gmail", "draft", "--valid"]).output
+    assert "will rewrite" in out and [d["to"] for d in gmail.MockGmail().box("draft")] == ["dana@ledgerline.example"], out
+    s = db.connect()
+    assert sorted(d.status for d in s.query(db.Draft).filter_by(company_id=1)) == ["finished", "superseded"]
+    assert gmail.MockGmail().box("sent") == []
+
+
+def test_a_draft_sent_by_hand_under_an_edited_subject_is_never_redrafted(home):
+    runner = _setup_one_valid(home)
+    client = gmail.MockGmail()
+    client.delete_drafts()
+    client.send(gmail.build_message("Z", client.address, "dana@ledgerline.example", "A subject I rewrote", "hi", "<h@x>"))
+    out = runner.invoke(app, ["gmail", "draft", "--valid"]).output
+    assert "will rewrite" not in out and gmail.MockGmail().box("draft") == [], out
+
+
+def test_an_open_draft_written_under_old_rules_is_rewritten_before_upload(home):
+    runner = CliRunner()
+    resume = home / "resume.txt"
+    resume.write_text(RESUME)
+    for args in (["init"], ["profile", "import", str(resume)], ["discover", "--limit", "3"], ["research", "--all"],
+                 ["contact", "verify", "1", "--email", "dana@ledgerline.example", "--yes"], ["generate", "1"]):
+        assert runner.invoke(app, args).exit_code == 0, args
+    s = db.connect()
+    old_id = s.query(db.Draft).one().id
+    db.kv_set(s, f"draft_rules:{old_id}", "older-rules")
+    assert runner.invoke(app, ["gmail", "draft", "--valid"]).exit_code == 0
+    s = db.connect()
+    assert s.get(db.Draft, old_id).status == "superseded" and len(gmail.MockGmail().box("draft")) == 1

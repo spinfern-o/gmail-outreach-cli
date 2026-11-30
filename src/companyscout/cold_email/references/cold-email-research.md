@@ -50,7 +50,7 @@ Researched 2026-11-17 from search summaries; the pages themselves were not opene
 
 **C. Shared inbox**
 > Subject: Summer 2027 intern: CS ([stack])
-> Hi [Company] team, I'm Ziheng Wang, a CS student at Michigan looking for a Summer 2027 engineering internship. [One specific line about their product.] I built [project] ([link]) in [stack]. Who would be the right person to ask?
+> Hi [Company] team, I'm Ziheng Wang, a CS student at Michigan. [One specific line about their product.] I built [project] ([link]) in [stack], which [how it connects]. Who on your team would be the right person to ask about a Summer 2027 internship?
 
 **D. Contribution-led (you've touched their product/open source)**
 > Subject: [PR/issue] on [repo]

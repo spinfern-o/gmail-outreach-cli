@@ -4,6 +4,9 @@ import re
 import statistics
 
 STOCK = ["hope this email finds you well", "hope this finds you well", "i'm reaching out", "i am reaching out",
+         "looking for an internship", "looking for a summer", "looking for a 2027", "looking for an engineering intern",
+         "looking for a software", "i want an internship", "i want a summer", "seeking an internship", "seeking a summer",
+         "interested in an internship", "interested in a summer",
          "i came across", "passionate about", "i'm excited to", "i am excited to", "would love the opportunity",
          "thrilled", "leverage", "synergy", "valuable insights", "quick chat", "time and consideration",
          "i am writing to", "i'm writing to", "dream company", "great fit", "esteemed", "cutting-edge",

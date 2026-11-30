@@ -42,20 +42,23 @@ STRATEGY = """Cold-email strategy for technical internship outreach to small and
   product, not by which project sounds most impressive, and say plainly why it is close. Do not list the resume.
 - Say concretely what the candidate could help with on their product (testing, tooling, evaluation, a feature area),
   tied to something named in the research. Only offer work the candidate's facts show he has done.
-- If the research shows an internship program or intern postings, name it. If it found none, ask whether they take
-  Summer 2027 interns rather than asking about a program that may not exist.
 - Mention the 8VC Fellowship finalist credential only if the recipient is a founder/executive or the company is
   venture-backed; leave it out for established or bootstrapped firms where it means little.
-- End with one low-pressure question about Summer 2027 engineering internships. One ask only.
+- The internship comes up once, at the very end, as a friendly, low-pressure question, e.g. "Would your team have
+  room for a Summer 2027 engineering intern?" Never say earlier that the candidate wants, is looking for, is seeking
+  or is interested in an internship ("I'm looking for a summer internship", "I want an internship" are banned);
+  the body before the closing question is about their product and his work. One ask only. If the research shows an
+  internship program or intern postings, name it in that closing question; if it found none, don't invent one.
 - {lo}-{hi} words, plain text, no bullet lists, no links except at most one to the project, first-name greeting,
   sign off as "Ziheng Wang". The candidate's name is Ziheng Wang everywhere in the email; never "Larry".
 - Subject lines: exactly 3 options, each under 60 characters, never clickbait. Option 1 is direct about the ask: it
   says "Summer 2027", "internship" and the company name (e.g. "Summer 2027 engineering internship at Ledgerline").
   Options 2 and 3 are specific to the company or the shared technical area (ideally 3-6 words). Never a vague subject
   with no company in it, like "Internship application" or "Opportunity".
-- Shared inbox (careers@, hello@, info@ ...): someone triages it, so make it forwardable. The first two sentences say
-  who the candidate is and what he wants; keep the named person's first name in the greeting if known; the one ask
-  is "who would be the right person to ask about a Summer 2027 engineering internship?"
+- Shared inbox (careers@, hello@, info@ ...): someone triages it, so make it forwardable. Early on, say who the
+  candidate is (a CS student at the University of Michigan) and the relevant thing he built; keep the named person's
+  first name in the greeting if known, and never mention the inbox itself or ask for a forward. The closing question
+  may ask who would be the right person to talk to about a Summer 2027 internship.
 - Sound like one specific student, not an AI. Never use "it's not X, it's Y" / "not just X but Y" contrasts, tidy
   one-line closers, rhetorical questions, triads, em dashes, or stock phrases (I hope this finds you well, I'm
   reaching out, I came across, passionate about, excited to, would love the opportunity, leverage, quick chat).
@@ -78,6 +81,12 @@ def _skill_text() -> str:
 
 
 SKILL = _skill_text()
+RULES = hashlib.sha256((STRATEGY + SKILL).encode()).hexdigest()[:12]  # changes whenever the writing rules change
+
+
+def outdated(session, draft) -> bool:
+    """Written under older writing rules (or before rules were recorded). Your edits in review don't change this."""
+    return db.kv_get(session, f"draft_rules:{draft.id}") != RULES
 
 
 class ApprovalError(ValueError):
@@ -120,13 +129,15 @@ def _research(session, company):
 
 
 def undrafted(session, companies, verified=None) -> list:
-    """Researched companies that never had a first-email draft (a draft rejected in review stays rejected), keeping the
-    caller's order. verified=True/False: only those whose contact does / doesn't have a verified email; None: both."""
+    """Researched companies with no live first-email draft: never drafted, or every draft superseded (e.g. deleted from
+    Gmail unsent). A draft rejected in review stays rejected. Keeps the caller's order.
+    verified=True/False: only those whose contact does / doesn't have a verified email; None: both."""
     out = []
     for c in companies:
-        if c.state not in ("researched", "shortlisted") or c.researched_at is None:
+        if c.state not in ("researched", "shortlisted", "drafted") or c.researched_at is None:
             continue
-        if session.query(db.Draft).filter_by(company_id=c.id, kind="initial").first():
+        if session.query(db.Draft).filter(db.Draft.company_id == c.id, db.Draft.kind == "initial",
+                                          db.Draft.status != "superseded").first():
             continue
         k = c.contacts[0] if c.contacts else None  # the contact generate() writes to
         if verified is None or bool(k and k.email and k.email_status in VERIFIED) == verified:
@@ -160,6 +171,7 @@ def generate(session, provider, cfg, company, profile, force=False):
     if company.state in ("approved", "scheduled"):
         db.transition(company, "drafted")
     session.commit()
+    db.kv_set(session, f"draft_rules:{draft.id}", RULES)
     qc(session, provider, cfg, draft, profile)
     return draft
 
@@ -176,6 +188,10 @@ def qc(session, provider, cfg, draft, profile) -> dict:
         issues.append("no clear question about Summer 2027 opportunities")
     if not any(re.search(rf"\b{re.escape(n)}\b", body, re.I) for n in name_variants(company.name)):
         issues.append("never names the company")
+    sentences = re.split(r"(?<=[.?!])\s+", body.strip())
+    asks = [i for i, s in enumerate(sentences) if "?" in s]
+    if asks and any(re.search(r"\binterns?(hips?)?\b", s, re.I) for s in sentences[:asks[-1]]):
+        issues.append("mentions the internship before the closing question; keep it to the friendly ask at the end")
     if re.search(r"\bLarry\b", body) or "Ziheng Wang" not in body:
         issues.append('sign off as "Ziheng Wang" (never "Larry")')
     style_issues, style_warnings = style.check(draft.subject or "", body)
@@ -204,7 +220,9 @@ def qc(session, provider, cfg, draft, profile) -> dict:
                   "recipient_appropriateness, call_to_action. Verdict 'reject' if any claim about the candidate is not in "
                   "CANDIDATE FACTS, any claim about the company is not in COMPANY RESEARCH, the email would fit another "
                   "company with the name swapped, it reads as flattery, or it reads as AI-written (staged contrasts, stock phrases, "
-                  "generic praise, uniform rhythm, nothing only this candidate could say). List concrete issues.\n\n"
+                  "generic praise, uniform rhythm, nothing only this candidate could say). List concrete issues. By design "
+                  "the email mentions the internship only once, as a friendly closing question, and is signed Ziheng Wang; "
+                  "don't flag either.\n\n"
                   f"RECIPIENT (from our contact research): {contact.name + ', ' + (contact.title or '') if contact and contact.name else 'unknown'}\n\n"
                   f"EMAIL:\nSubject: {draft.subject}\n{body}\n\nCOMPANY RESEARCH:\n{_research(session, company)}\n\n"
                   f"CANDIDATE FACTS:\n{_facts(profile, cfg)}")

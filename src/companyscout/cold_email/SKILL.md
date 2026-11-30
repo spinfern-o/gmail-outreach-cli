@@ -27,7 +27,7 @@ Structure, one short paragraph each:
 1. **Opening**: the specific observation about their product or work. No greeting filler, no praise. It must fail the name-swap test: with another company's name in it, the sentence should no longer be true.
 2. **Proof**: the one project, described by what it does and a concrete detail (a number, a method, how it was verified). Not a resume list.
 3. **Relevance**: one sentence on what you could help with on *their* product (testing, tooling, evaluation, a feature area).
-4. **Ask**: one question. "Is a Summer 2027 intern something your team would consider?" beats "Would you be open to a quick chat to discuss opportunities?"
+4. **Ask**: one friendly question, and the only place the internship comes up. "Would your team have room for a Summer 2027 engineering intern?" beats "Would you be open to a quick chat to discuss opportunities?" Never say earlier that you want, are looking for or are seeking an internship ("I'm looking for a summer internship").
 5. **Sign-off**: "Ziheng Wang" (CompanyScout convention; never "Larry" in the email). At most one link. His resume PDF is attached automatically at send time, so the body doesn't need to point to it.
 
 Constraints, with the reason for each:
@@ -35,7 +35,7 @@ Constraints, with the reason for each:
 - **Subject under 60 characters**. Mobile cuts subjects off at about 40–50 characters. In CompanyScout the first option is direct about the ask, naming the internship and the company ("Summer 2027 engineering internship at Ledgerline"), so the reader knows the ask at a glance; the candidate picks a different one in `outreach review` if he wants. The other options are specific to them, ideally 3–6 words ("Question on Insights' AI numbers"). Avoid vague subjects with no company name, like "Internship application" or "Opportunity", which read as spam.
 - **One ask, one question mark** (two at most). Several asks get none answered.
 - **Plain text**: no bullets or bold, and paragraphs of 1–3 lines.
-- **Shared inbox**: make it forwardable. The first two lines say who you are and what you want. Keep the named person in the greeting if you have one; otherwise "Hi [Company] team". End with "Who would be the right person to ask about a Summer 2027 internship?"
+- **Shared inbox**: make it forwardable. Early on, say who you are and the one relevant thing you built; the internship still waits for the closing question. Keep the named person in the greeting if you have one; otherwise "Hi [Company] team". Don't mention the inbox or ask for a forward. End with "Who on your team would be the right person to ask about a Summer 2027 internship?"
 - **Follow-up**: same thread, 3–7 days later, under 70 words. Add one new concrete detail, don't repeat the first email, and make it easy to say no. Only one or two in total.
 
 ## De-AI pass

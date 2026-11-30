@@ -202,6 +202,30 @@ def track_manual_sends(session, client) -> list:
     return found
 
 
+def reopen_deleted_drafts(session, client, verified=None) -> list:
+    """First emails placed in Gmail Drafts that the user deleted without sending: supersede them so a fresh draft can
+    be written. Hand sends are recorded first, and anything in Gmail Sent to the company's address or domain counts
+    as sent (never reopened), so a subject edited before sending can't cause a second email. Returns companies."""
+    track_manual_sends(session, client)
+    reopened = []
+    for d in session.query(db.Draft).filter_by(status="finished", kind="initial").all():
+        c, k = d.company, d.contact
+        email = k.email if k and k.email and k.email_status in outreach.VERIFIED else None
+        if verified is not None and bool(email) != verified:
+            continue
+        if client.has_draft(d.subject) or client.has_draft(f"[{c.name}] {d.subject}"):
+            continue
+        if (email and client.sent_to(email)) or (c.domain and client.sent_to_domain(c.domain)):
+            continue
+        d.status = "superseded"
+        if c.state == "finished":
+            db.transition(c, "drafted")
+        db.log_activity(session, "gmail_draft", f"{c.name}: draft #{d.id} was deleted from Gmail Drafts unsent; reopened", c.id)
+        reopened.append(c)
+    session.commit()
+    return reopened
+
+
 def sync_replies(session, client, cfg, now=None):
     """Read only the threads this tool started; record new replies and apply their consequences."""
     now = now or db.now()
